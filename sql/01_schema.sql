@@ -198,8 +198,8 @@ CREATE TABLE LEARNER (
     CONSTRAINT CK_LEARNER_DailyGoal CHECK (DailyGoalXP IN (10, 20, 30, 50)),
     CONSTRAINT CK_LEARNER_TotalXP CHECK (TotalXP >= 0),
     -- SC10
-    CONSTRAINT CK_LEARNER_WeeklyXP CHECK (WeeklyXP >= 0),
-    CONSTRAINT CK_LEARNER_Rank CHECK (CurrentRank > 0),
+    CONSTRAINT CK_LEARNER_WeeklyXP CHECK (WeeklyXP IS NULL OR WeeklyXP >= 0),
+    CONSTRAINT CK_LEARNER_Rank CHECK (CurrentRank IS NULL OR CurrentRank > 0),
     -- Unranked learners have no league data; league members always have WeeklyXP.
     CONSTRAINT CK_LEARNER_LeagueColumns CHECK (
         (LeagueID IS NULL AND WeeklyXP IS NULL AND CurrentRank IS NULL)
@@ -493,6 +493,7 @@ CREATE TABLE ASSIGNMENT_SUBMISSION (
 
 -- (DELIMITER must come right after a statement, with no comment in between,
 -- or the mysql command-line client won't recognise it.)
+USE DoulingoDB
 DELIMITER $$
 
 /* =========================================================================
