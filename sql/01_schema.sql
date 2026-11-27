@@ -493,7 +493,7 @@ CREATE TABLE ASSIGNMENT_SUBMISSION (
 
 -- (DELIMITER must come right after a statement, with no comment in between,
 -- or the mysql command-line client won't recognise it.)
-USE DoulingoDB
+USE DuolingoDB
 DELIMITER $$
 
 /* =========================================================================
