@@ -1,7 +1,7 @@
 USE DuolingoDB;
 
 -- =========================================================================
--- DEMO BLOCK (1.1 Schema & 2.2.1 SC8 Triggers)
+-- DEMO BLOCK
 -- =========================================================================
 
 -- 0. Verify schema object counts after loading triggers
@@ -9,7 +9,8 @@ SELECT (SELECT COUNT(*) FROM information_schema.TABLES   WHERE TABLE_SCHEMA = 'D
        (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = 'DuolingoDB') AS TriggerCount,
        (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'DuolingoDB') AS ProcedureCount;
 
---01_schema (DEMO)
+-- -------------------------------------------------------------------------
+-- 01_schema (DEMO)
 -- 1. Valid INSERT on LESSON_COMPLETION: enrolled learner completes lesson 1, then lesson 2 (prerequisite)
 START TRANSACTION;
 INSERT INTO LESSON_COMPLETION (LearnerID, LessonID, CompletedAt, EarnedXP, Accuracy)
@@ -30,9 +31,10 @@ SELECT COUNT(*) AS RemainingUserRows
   FROM USERS
  WHERE UserID = @learner_cascade;
 ROLLBACK;
---END DEMO 01_schema
+-- -------------------------------------------------------------------------
 
---02a_trigger_sc8
+-- -------------------------------------------------------------------------
+-- 02a_trigger_sc8
 -- 3. Blocked INSERT (50202): learner is not enrolled in the lesson's course
 START TRANSACTION;
 INSERT INTO LESSON_COMPLETION (LearnerID, LessonID, CompletedAt, EarnedXP, Accuracy)
@@ -92,4 +94,34 @@ UPDATE LESSON
    SET PrerequisiteLessonID = @lesson_other_prereq
  WHERE LessonID = @lesson_2;
 ROLLBACK;
---END DEMO 02a_trigger_sc8
+-- -------------------------------------------------------------------------
+
+
+-- -------------------------------------------------------------------------
+-- 02b_trigger_xp
+-- -------------------------------------------------------------------------
+
+-- -------------------------------------------------------------------------
+-- 03_users_crud
+-- -------------------------------------------------------------------------
+
+
+-- -------------------------------------------------------------------------
+-- 04a_search_users
+-- -------------------------------------------------------------------------
+
+
+-- -------------------------------------------------------------------------
+-- 04b_leaderboard
+-- -------------------------------------------------------------------------
+
+
+-- -------------------------------------------------------------------------
+-- 05a_fn_streak
+-- -------------------------------------------------------------------------
+
+
+-- -------------------------------------------------------------------------
+-- 05b_fn_progress
+-- -------------------------------------------------------------------------
+
