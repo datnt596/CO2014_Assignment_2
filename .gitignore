@@ -1,2 +1,4 @@
 # DB password, each person keeps their own
 .env
+.env.example
+

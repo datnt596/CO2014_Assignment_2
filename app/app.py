@@ -14,7 +14,7 @@ app.register_blueprint(leaderboard_bp)
 @app.route("/")
 def home():
     rows, err = query("SELECT COUNT(*) AS user_count FROM USERS")
-    if err == True:
+    if err:
         status = err
     else:
         status = f"Connected: {rows[0]['user_count']} users"
