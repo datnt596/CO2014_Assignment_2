@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang = "vi"> 
+<head> 
+    <meta charset = "utf-8">    
+    <title> Duolingo DB app </title>
+        <style> 
+            body { font-family: sans-serif; margin: 20px; }
+            nav a { margin-right: 12px; }          /* every link inside nav */
+            .err { color: red; }                   /* class="err" */
+            .ok  { color: green; }                 /* class="ok" */
+        </style>
+    </head>
+<body>
+    <nav> 
+        <a href="{{ url_for('home') }}">Home </a>
+        <a href="{{ url_for('user_form.new_user') }}">3.1 Add user</a>
+        <a href="{{ url_for('user_list.user_list') }}">3.2 Userst</a>
+        <a href="{{ url_for('leaderboard.leaderboard') }}">3.3 Leaderboard</a>
+    <nav>
+
+    {# Flash messages: "Saved." in green, a proc's error in red #}
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+        <p class="{{ category }}">{{ message }}</p>
+    {% endfor %}
+
+    {# Each screen replaces this block; home and the placeholders show status #}
+    {% block content %}
+        <p>{{ status }}</p>
+    {% endblock %}
+
+</body>
+</html>
