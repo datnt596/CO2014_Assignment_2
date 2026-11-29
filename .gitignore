@@ -2,3 +2,7 @@
 .env
 .env.example
 
+*.docx
+docs/
+!docs/
+!docs/ASSIGNMENT_2_PROGRESS_AND_OWNERS.md
