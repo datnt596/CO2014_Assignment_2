@@ -11,17 +11,7 @@ SELECT (SELECT COUNT(*) FROM information_schema.TABLES   WHERE TABLE_SCHEMA = 'D
 
 -- -------------------------------------------------------------------------
 -- 01_schema (DEMO)
--- 1. Valid INSERT on LESSON_COMPLETION: enrolled learner completes lesson 1, then lesson 2 (prerequisite)
-START TRANSACTION;
-INSERT INTO LESSON_COMPLETION (LearnerID, LessonID, CompletedAt, EarnedXP, Accuracy)
-VALUES (@learner_ok, @lesson_1, NOW(), 10, 95.00);
-INSERT INTO LESSON_COMPLETION (LearnerID, LessonID, CompletedAt, EarnedXP, Accuracy)
-VALUES (@learner_ok, @lesson_2, NOW(), 15, 92.50);
-SELECT * FROM LESSON_COMPLETION
- WHERE LearnerID = @learner_ok AND LessonID IN (@lesson_1, @lesson_2);
-ROLLBACK;
-
--- 2. Allowed full user deletion with cascading rows: triggers do not falsely block cascade cleanup
+-- 1. Allowed full user deletion with cascading rows: triggers do not falsely block cascade cleanup
 START TRANSACTION;
 DELETE FROM USER_FOLLOWS
  WHERE FollowerID = @learner_cascade OR FolloweeID = @learner_cascade;
@@ -35,6 +25,16 @@ ROLLBACK;
 
 -- -------------------------------------------------------------------------
 -- 02a_trigger_sc8
+-- 2. Valid INSERT on LESSON_COMPLETION: enrolled learner completes lesson 1, then lesson 2 (prerequisite)
+START TRANSACTION;
+INSERT INTO LESSON_COMPLETION (LearnerID, LessonID, CompletedAt, EarnedXP, Accuracy)
+VALUES (@learner_ok, @lesson_1, NOW(), 10, 95.00);
+INSERT INTO LESSON_COMPLETION (LearnerID, LessonID, CompletedAt, EarnedXP, Accuracy)
+VALUES (@learner_ok, @lesson_2, NOW(), 15, 92.50);
+SELECT * FROM LESSON_COMPLETION
+ WHERE LearnerID = @learner_ok AND LessonID IN (@lesson_1, @lesson_2);
+ROLLBACK;
+
 -- 3. Blocked INSERT (50202): learner is not enrolled in the lesson's course
 START TRANSACTION;
 INSERT INTO LESSON_COMPLETION (LearnerID, LessonID, CompletedAt, EarnedXP, Accuracy)
