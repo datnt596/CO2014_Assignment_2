@@ -1,7 +1,5 @@
 USE DuolingoDB;
-
 DELIMITER $$
-
 CREATE PROCEDURE rule_LessonCompletion_SC8(
     IN p_learner_id   INT,
     IN p_lesson_id    INT,
@@ -18,7 +16,7 @@ BEGIN
 
     IF p_completed_at > NOW() THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'CompletedAt cannot be in the future.',
+            SET MESSAGE_TEXT = 'CompletedAt cannot be in the future (SC8).',
                 MYSQL_ERRNO = 50201;
     END IF;
 
@@ -26,6 +24,12 @@ BEGIN
       INTO v_course_id, v_prereq_id, v_lesson_title
       FROM LESSON
      WHERE LessonID = p_lesson_id;
+
+    IF v_course_id IS NULL THEN
+        SET v_msg = LEFT(CONCAT('Lesson ', p_lesson_id, ' does not exist (SC8).'), 128);
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = v_msg, MYSQL_ERRNO = 50202;
+    END IF;
 
     SELECT EnrolledDate
       INTO v_enrolled_date
