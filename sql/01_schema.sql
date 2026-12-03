@@ -12,8 +12,6 @@
               -> 04b_leaderboard (Hung, 2.3b) -> 05a_fn_streak (Duy, 2.4a)
               -> 05b_fn_progress (Hung, 2.4b) -> 06_seed (Phuc) -> 07_demo (Duc).
               The seed runs after the triggers so XP is filled in and SC8 is checked.
-   How to run: DBeaver: open the file, Execute SQL Script (Alt+X).
-               CLI:     mysql -u root -p --default-character-set=utf8mb4 < 01_schema.sql
    WARNING: this script DROPS and recreates the DuolingoDB database.
 
    -------------------------------------------------------------------------
