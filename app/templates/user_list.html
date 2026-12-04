@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block content %}
+<h1>User directory</h1>
+<p>Search accounts and inspect current learning activity.</p>
+<form method="get" action="{{ url_for('user_list.user_list') }}">
+  <p><label>Username, email or name <input name="keyword" maxlength="254" value="{{ filters.keyword }}"></label></p>
+  <p>
+    <label>Role <select name="role">{% for role in roles %}<option value="{{ role }}" {% if filters.role == role %}selected{% endif %}>{{ role|title }}</option>{% endfor %}</select></label>
+    <label>Joined from <input type="date" name="from_date" value="{{ filters.from_date }}"></label>
+    <label>Joined through <input type="date" name="to_date" value="{{ filters.to_date }}"></label>
+  </p>
+  <p>
+    <label>Sort by <select name="sort_by">{% for sort in sorts %}<option value="{{ sort }}" {% if filters.sort_by == sort %}selected{% endif %}>{{ sort|replace('_', ' ')|title }}</option>{% endfor %}</select></label>
+    <label>Direction <select name="sort_dir">{% for direction in ('asc', 'desc') %}<option value="{{ direction }}" {% if filters.sort_dir == direction %}selected{% endif %}>{{ direction|upper }}</option>{% endfor %}</select></label>
+    <button type="submit">Search</button> <a href="{{ url_for('user_list.user_list') }}">Reset</a>
+  </p>
+</form>
+<p>Learner and instructor filters include accounts with both roles. Streak counts consecutive completion dates ending today in database time.</p>
+<p><a href="{{ url_for('user_form.new_user') }}">Add user</a></p>
+{% if error %}<p class="err" role="alert">{{ error }}</p>
+{% else %}
+  {% if streak_error %}<p class="err" role="alert">Calculated streaks unavailable: {{ streak_error }}</p>{% endif %}
+  {% if users %}
+  <div style="overflow-x:auto">
+  <table style="border-collapse:collapse;width:100%;text-align:left" border="1" cellpadding="8">
+    <caption>{{ users|length }} account(s)</caption>
+    <thead><tr>{% for heading in ('ID','Username','Name','Email','Joined','Role','XP','Current streak','Actions') %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for user in users %}<tr>
+      <td>{{ user.UserID }}</td><td>{{ user.Username }}</td>
+      <td>{{ user.FirstName }} {{ user.LastName }}</td><td>{{ user.Email }}</td>
+      <td>{{ user.JoinDate }}</td><td>{{ user.Role|title }}</td>
+      <td>{{ user.TotalXP if user.TotalXP is not none else 'N/A' }}</td>
+      <td>{% if not user.IsLearner %}N/A{% elif user.Streak is none %}Unavailable{% else %}{{ user.Streak }}{% endif %}</td>
+      <td><span title="The shared user form has no edit route yet">Edit unavailable</span>
+        <form method="post" action="{{ url_for('user_list.delete_user', user_id=user.UserID) }}" onsubmit="return confirm('Delete this user and permitted dependent records?');">
+          {% for key, value in filters.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+          <button type="submit" aria-label="Delete {{ user.Username }}">Delete</button>
+        </form>
+      </td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>No users match these filters.</p>{% endif %}
+{% endif %}
+{% endblock %}
