@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>3.3 Course leaderboard</h2>
+
+<form method="get" action="{{ url_for('leaderboard.leaderboard') }}">
+    <label>Course
+        <select name="course_id">
+            <option value="">-- choose a course --</option>
+            {% for c in courses %}
+            <option value="{{ c.CourseID }}" {{ 'selected' if form.course_id == c.CourseID|string }}>{{ c.Title }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <label>From <input type="date" name="from_date" value="{{ form.from_date }}"></label>
+    <label>To <input type="date" name="to_date" value="{{ form.to_date }}"></label>
+    <label>Minimum XP <input type="number" name="min_xp" min="0" step="1" value="{{ form.min_xp }}" placeholder="0" style="width: 6em"></label>
+    <button type="submit">Show leaderboard</button>
+</form>
+
+{% if rows is none %}
+    <p>Choose a course and press <b>Show leaderboard</b>. The dates and minimum XP are optional.</p>
+{% elif rows|length == 0 %}
+    <p>No learner matches these filters. Try a wider date range or a lower minimum XP.</p>
+{% else %}
+    <p>{{ rows|length }} learner(s). Click a username to see their progress in this course.</p>
+    <table border="1" cellpadding="6" cellspacing="0">
+        <thead>
+            <tr><th>Rank</th><th>Username</th><th>Name</th><th>Lessons completed</th><th>Total XP</th><th>Avg accuracy (%)</th></tr>
+        </thead>
+        <tbody>
+        {% for r in rows %}
+            <tr {% if progress_who and progress_who.UserID == r.UserID %}style="background: #eef"{% endif %}>
+                <td>{{ r.RankNo }}</td>
+                <td><a href="{{ url_for('leaderboard.leaderboard', course_id=form.course_id, from_date=form.from_date, to_date=form.to_date, min_xp=form.min_xp, learner_id=r.UserID) }}">{{ r.Username }}</a></td>
+                <td>{{ r.FullName }}</td>
+                <td>{{ r.LessonsCompleted }}</td>
+                <td>{{ r.TotalXP }}</td>
+                <td>{{ r.AvgAccuracy if r.AvgAccuracy is not none else '-' }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+{% endif %}
+
+{% if progress is not none %}
+    <h3>Course progress: {{ progress_who.Username }}{% if progress_who.FullName %} ({{ progress_who.FullName }}){% endif %}</h3>
+    <p><progress max="100" value="{{ progress }}" style="width: 300px"></progress> <b>{{ '%.2f'|format(progress) }}%</b> of the lessons completed</p>
+{% endif %}
+{% endblock %}
