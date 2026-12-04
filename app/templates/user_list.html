@@ -31,7 +31,7 @@
       <td>{{ user.JoinDate }}</td><td>{{ user.Role|title }}</td>
       <td>{{ user.TotalXP if user.TotalXP is not none else 'N/A' }}</td>
       <td>{% if not user.IsLearner %}N/A{% elif user.Streak is none %}Unavailable{% else %}{{ user.Streak }}{% endif %}</td>
-      <td><span title="The shared user form has no edit route yet">Edit unavailable</span>
+      <td><a href="{{ url_for('user_form.edit_user', user_id=user.UserID) }}">Edit</a>
         <form method="post" action="{{ url_for('user_list.delete_user', user_id=user.UserID) }}" onsubmit="return confirm('Delete this user and permitted dependent records?');">
           {% for key, value in filters.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
           <button type="submit" aria-label="Delete {{ user.Username }}">Delete</button>
