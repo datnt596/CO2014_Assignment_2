@@ -103,6 +103,45 @@ ROLLBACK;
 
 -- -------------------------------------------------------------------------
 -- 03_users_crud
+-- 10. Valid INSERT: new user who is both learner and instructor (returns NewUserID)
+CALL sp_InsertUser('demo.user', 'demo.user@gmail.com', 'demo1234', 'Demo', 'Nguyen Van',
+                   NULL, TRUE, TRUE, 'HCMUT', 'Computer Science');
+SET @demo_user = (SELECT UserID FROM USERS WHERE Username = 'demo.user');
+SELECT u.UserID, u.Username, u.JoinDate, l.UserID IS NOT NULL AS IsLearner,
+       i.SchoolName, i.Department
+  FROM USERS u
+  LEFT JOIN LEARNER l ON l.UserID = u.UserID
+  LEFT JOIN INSTRUCTOR i ON i.UserID = u.UserID
+ WHERE u.UserID = @demo_user;
+
+-- 11. Blocked INSERTs, one per rule
+CALL sp_InsertUser('demo.user', 'other@gmail.com', 'demo1234', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);           -- 50103 username taken
+CALL sp_InsertUser('bad name', 'other@gmail.com', 'demo1234', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);            -- 50102 username format
+CALL sp_InsertUser('demo.two', 'not-an-email', 'demo1234', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);               -- 50105 email format
+CALL sp_InsertUser('demo.two', 'DEMO.USER@gmail.com', 'demo1234', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);        -- 50106 email taken
+CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', '123', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);              -- 50107 password too short
+CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', 'demo1234', '  ', 'B', NULL, TRUE, FALSE, NULL, NULL);        -- 50108 blank name
+CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', 'demo1234', 'A', 'B', CURDATE() + INTERVAL 1 DAY, TRUE, FALSE, NULL, NULL); -- 50109 future join date
+CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', 'demo1234', 'A', 'B', NULL, FALSE, FALSE, NULL, NULL);        -- 50110 no role
+CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', 'demo1234', 'A', 'B', NULL, FALSE, TRUE, NULL, NULL);         -- 50111 instructor without school
+
+-- 12. Valid UPDATE: new username and email; NULL password keeps the old hash
+CALL sp_UpdateUser(@demo_user, 'demo.user2', 'demo.user2@gmail.com', NULL, 'Demo', 'Nguyen Thi', NULL);
+SELECT UserID, Username, Email, FirstName, LastName FROM USERS WHERE UserID = @demo_user;
+
+-- 13. Blocked UPDATEs
+CALL sp_UpdateUser(@demo_user, 'demo.user2', 'minh.nguyen@gmail.com', NULL, 'Demo', 'Nguyen', NULL); -- 50106 email of another user
+CALL sp_UpdateUser(99999, 'ghost', 'ghost@gmail.com', NULL, 'A', 'B', NULL);                          -- 50112 user does not exist
+CALL sp_UpdateUser(1, 'minh.nguyen', 'minh.nguyen@gmail.com', NULL, 'Minh', 'Nguyễn Văn', CURDATE()); -- 51032 (schema trigger) follows dated before the new join date
+
+-- 14. Blocked DELETEs
+CALL sp_DeleteUser((SELECT MIN(InstructorID) FROM CLASSROOM));                         -- 50114 still manages a classroom
+CALL sp_DeleteUser((SELECT MIN(LearnerID) FROM SUBSCRIPTION WHERE Status = 'Active')); -- 50115 active subscription
+CALL sp_DeleteUser(99999);                                                              -- 50113 user does not exist
+
+-- 15. Valid DELETE: removes the demo user, their roles and follow rows
+CALL sp_DeleteUser(@demo_user);
+SELECT COUNT(*) AS RemainingDemoUser FROM USERS WHERE UserID = @demo_user;
 -- -------------------------------------------------------------------------
 
 

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+{% if mode == "new" %}
+    <h2>3.1 Add user</h2>
+    <form method="post" action="{{ url_for('user_form.new_user') }}">
+{% else %}
+    <h2>3.1 Edit user #{{ user.UserID }}: {{ user.Username }}</h2>
+    <form method="post" action="{{ url_for('user_form.edit_user', user_id=user.UserID) }}">
+{% endif %}
+    <table cellpadding="4">
+        <tr><td><label for="username">Username *</label></td>
+            <td><input id="username" name="username" maxlength="30" required value="{{ values.username or '' }}">
+                <small>3-30 characters: letters, digits, dot, underscore</small></td></tr>
+        <tr><td><label for="email">Email *</label></td>
+            <td><input id="email" name="email" type="email" maxlength="254" required value="{{ values.email or '' }}"></td></tr>
+        <tr><td><label for="password">Password {% if mode == "new" %}*{% endif %}</label></td>
+            <td><input id="password" name="password" type="password" maxlength="100" {% if mode == "new" %}required{% endif %}>
+                <small>{% if mode == "new" %}at least 6 characters{% else %}leave empty to keep the current password{% endif %}</small></td></tr>
+        <tr><td><label for="first_name">First name *</label></td>
+            <td><input id="first_name" name="first_name" maxlength="50" required value="{{ values.first_name or '' }}"></td></tr>
+        <tr><td><label for="last_name">Last name *</label></td>
+            <td><input id="last_name" name="last_name" maxlength="50" required value="{{ values.last_name or '' }}"></td></tr>
+        <tr><td><label for="join_date">Join date</label></td>
+            <td><input id="join_date" name="join_date" type="date" max="{{ today }}" value="{{ values.join_date or '' }}">
+                {% if mode == "new" %}<small>empty = today</small>{% endif %}</td></tr>
+
+        {% if mode == "new" %}
+        <tr><td>Role *</td>
+            <td><label><input type="checkbox" name="is_learner" {{ 'checked' if values.is_learner }}> Learner</label>
+                <label><input type="checkbox" name="is_instructor" {{ 'checked' if values.is_instructor }}> Instructor</label>
+                <small>at least one</small></td></tr>
+        <tr><td><label for="school">School name</label></td>
+            <td><input id="school" name="school" maxlength="150" value="{{ values.school or '' }}">
+                <small>required for an instructor</small></td></tr>
+        <tr><td><label for="department">Department</label></td>
+            <td><input id="department" name="department" maxlength="100" value="{{ values.department or '' }}"></td></tr>
+        {% else %}
+        <tr><td>Role</td>
+            <td>{% if user.IsLearner and user.IsInstructor %}Learner and instructor
+                {% elif user.IsLearner %}Learner{% else %}Instructor{% endif %}
+                {% if user.IsInstructor %} ({{ user.SchoolName }}{% if user.Department %}, {{ user.Department }}{% endif %}){% endif %}</td></tr>
+        {% endif %}
+    </table>
+    <p>
+        <button type="submit" name="action" value="save">{{ 'Create user' if mode == "new" else 'Save changes' }}</button>
+        <a href="{{ url_for('user_list.user_list') }}">Back to user list</a>
+    </p>
+</form>
+
+{% if mode == "edit" %}
+<form method="post" action="{{ url_for('user_form.edit_user', user_id=user.UserID) }}"
+      onsubmit="return confirm('Delete user {{ user.Username }}? Their learning records are deleted too.');">
+    <button type="submit" name="action" value="delete" style="color: red">Delete this user</button>
+    <small>Not allowed while the user still manages a classroom or has an active subscription.</small>
+</form>
+<p><a href="{{ url_for('user_form.new_user') }}">Add another user</a></p>
+{% endif %}
+{% endblock %}
