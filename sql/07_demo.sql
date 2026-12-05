@@ -18,7 +18,7 @@ SET @lesson_1             = 8;    -- no prerequisite
 SET @lesson_2             = 9;    -- prerequisite: lesson 8
 SET @lesson_other_prereq  = 7;    -- earlier lesson of the same course that tung.vo has not completed
 
--- 0. Verify schema object counts after loading triggers (expected 18 / 30 / 13 / 2)
+-- 0. Verify schema object counts after loading triggers (expected 18 / 36 / 14 / 2)
 SELECT (SELECT COUNT(*) FROM information_schema.TABLES   WHERE TABLE_SCHEMA = 'DuolingoDB')   AS TableCount,
        (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = 'DuolingoDB') AS TriggerCount,
        (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'DuolingoDB' AND ROUTINE_TYPE = 'PROCEDURE') AS ProcedureCount,
@@ -109,6 +109,52 @@ UPDATE LESSON
    SET PrerequisiteLessonID = @lesson_other_prereq
  WHERE LessonID = @lesson_2;
 ROLLBACK;
+
+
+-- 9a. Blocked DELETE on LESSON_COMPLETION (50207): lesson 2 is completed, so its prerequisite can't be removed
+START TRANSACTION;
+INSERT INTO LESSON_COMPLETION (LearnerID, LessonID, CompletedAt, EarnedXP, Accuracy)
+VALUES (@learner_ok, @lesson_1, NOW(), 10, 95.00),
+       (@learner_ok, @lesson_2, NOW(), 15, 90.00);
+DELETE FROM LESSON_COMPLETION
+ WHERE LearnerID = @learner_ok AND LessonID = @lesson_1;
+ROLLBACK;
+
+
+-- 9b. Blocked UPDATE on LESSON_COMPLETION (50207): the lesson-1 completion is moved to lesson 2,
+--     which needs lesson 1 (BEFORE UPDATE still sees the old row, so this needs its own check)
+START TRANSACTION;
+INSERT INTO LESSON_COMPLETION (LearnerID, LessonID, CompletedAt, EarnedXP, Accuracy)
+VALUES (@learner_ok, @lesson_1, NOW(), 10, 95.00);
+UPDATE LESSON_COMPLETION
+   SET LessonID = @lesson_2
+ WHERE LearnerID = @learner_ok AND LessonID = @lesson_1;
+ROLLBACK;
+
+
+-- 9c. Blocked UPDATE on COURSE_ENROLLMENT (50208): EnrolledDate moved after the first completed lesson
+--     (minh.nguyen enrolled in English weeks before his first lesson there)
+START TRANSACTION;
+UPDATE COURSE_ENROLLMENT
+   SET EnrolledDate = CURDATE()
+ WHERE LearnerID = 1 AND CourseID = 1;
+ROLLBACK;
+
+
+-- 9d. Blocked UPDATE on COURSE_ENROLLMENT (50205): an enrolment with completed lessons moved to another course
+START TRANSACTION;
+UPDATE COURSE_ENROLLMENT
+   SET CourseID = 3
+ WHERE LearnerID = 1 AND CourseID = 1;
+ROLLBACK;
+
+
+-- 9e. Blocked UPDATE on LESSON (50209): lesson 7, completed by 3 learners, moved to the English course
+START TRANSACTION;
+UPDATE LESSON
+   SET CourseID = 1, UnitNumber = 2, LessonOrder = 4
+ WHERE LessonID = 7;
+ROLLBACK;
 -- -------------------------------------------------------------------------
 
 
@@ -159,6 +205,17 @@ START TRANSACTION;
 INSERT INTO COURSE_ENROLLMENT (LearnerID, CourseID, EnrolledDate, CourseXP)
 VALUES (12, 1, CURDATE(), 999);
 SELECT LearnerID, CourseID, CourseXP FROM COURSE_ENROLLMENT WHERE LearnerID = 12;
+ROLLBACK;
+
+-- 14a. Derived values can't be typed in: CourseXP 999 and TotalXP 5 are replaced by the real values
+--      (minh.nguyen: 102 XP in English, 142 XP in total)
+START TRANSACTION;
+UPDATE COURSE_ENROLLMENT SET CourseXP = 999 WHERE LearnerID = 1 AND CourseID = 1;
+UPDATE LEARNER SET TotalXP = 5 WHERE UserID = 1;
+SELECT ce.CourseXP, l.TotalXP
+  FROM COURSE_ENROLLMENT ce
+  JOIN LEARNER l ON l.UserID = ce.LearnerID
+ WHERE ce.LearnerID = 1 AND ce.CourseID = 1;
 ROLLBACK;
 -- -------------------------------------------------------------------------
 
@@ -224,8 +281,9 @@ CALL sp_SearchUsers(NULL, 'both', NULL, NULL, 'name', 'asc');
 -- 24. Instructors who joined in the last 365 days, oldest first (thu.nguyen joined earlier, so she is left out)
 CALL sp_SearchUsers(NULL, 'instructor', CURDATE() - INTERVAL 365 DAY, CURDATE(), 'join_date', 'asc');
 
--- 25. Vietnamese keyword: matches the family name "Nguyễn"
+-- 25. Vietnamese keyword: matches the family name "Nguyễn"; a full name in Vietnamese order works too
 CALL sp_SearchUsers('Nguyễn', 'all', NULL, NULL, 'name', 'asc');
+CALL sp_SearchUsers('Nguyễn Văn Minh', NULL, NULL, NULL, NULL, NULL);
 
 -- 26. Blocked inputs
 CALL sp_SearchUsers(NULL, 'admin', NULL, NULL, NULL, NULL);                         -- 50301 invalid role

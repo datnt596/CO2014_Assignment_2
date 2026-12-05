@@ -1,5 +1,6 @@
 -- 2.3a: literal substring search; role membership includes overlapping roles.
 -- NULL/blank controls default to all / username / asc. XP NULLs sort last.
+-- Full names are read in Vietnamese order, LastName + ' ' + FirstName, as in the leaderboard (2.3b).
 USE DuolingoDB;
 DROP PROCEDURE IF EXISTS sp_SearchUsers;
 DELIMITER $$
@@ -40,7 +41,7 @@ BEGIN
     LEFT JOIN INSTRUCTOR i ON i.UserID=u.UserID
     WHERE (v_Keyword IS NULL OR LOCATE(v_Keyword,u.Username)>0
            OR LOCATE(v_Keyword,u.Email)>0
-           OR LOCATE(v_Keyword,CONCAT(u.FirstName,' ',u.LastName))>0)
+           OR LOCATE(v_Keyword,CONCAT(u.LastName,' ',u.FirstName))>0)
       AND (v_Role='all' OR (v_Role='learner' AND l.UserID IS NOT NULL)
            OR (v_Role='instructor' AND i.UserID IS NOT NULL)
            OR (v_Role='both' AND l.UserID IS NOT NULL AND i.UserID IS NOT NULL))

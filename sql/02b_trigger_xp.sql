@@ -1,9 +1,20 @@
+-- 2.2.2  Derived XP (SC9): EarnedXP -> CourseXP -> TotalXP, then WeeklyXP and the league rank.
+-- Every statement that can change CourseXP or TotalXP, and what keeps them right:
+--   INSERT / UPDATE / DELETE LESSON_COMPLETION  rule_RecalcXP: CourseXP first, then TotalXP
+--   INSERT / UPDATE COURSE_ENROLLMENT           CourseXP is recomputed, a typed-in value is ignored
+--   DELETE COURSE_ENROLLMENT                    only without completions (02a, 50205), so CourseXP = 0
+--   INSERT / UPDATE LEARNER                     TotalXP is recomputed, a typed-in value is ignored
+--   UPDATE LESSON to another course             refused when completed (02a, 50209)
+--   DELETE LESSON                               refused when completed (FK_LESSON_COMPLETION_LESSON)
 USE DuolingoDB;
 
 DROP TRIGGER IF EXISTS trg_LESSON_COMPLETION_AfterInsert;
 DROP TRIGGER IF EXISTS trg_LESSON_COMPLETION_AfterUpdate;
 DROP TRIGGER IF EXISTS trg_LESSON_COMPLETION_AfterDelete;
 DROP TRIGGER IF EXISTS trg_COURSE_ENROLLMENT_BeforeInsert;
+DROP TRIGGER IF EXISTS trg_COURSE_ENROLLMENT_BeforeUpdate_XP;
+DROP TRIGGER IF EXISTS trg_LEARNER_BeforeInsert_XP;
+DROP TRIGGER IF EXISTS trg_LEARNER_BeforeUpdate_XP;
 DROP PROCEDURE IF EXISTS rule_RecalcXP;
 
 DELIMITER $$
@@ -83,6 +94,36 @@ BEGIN
                         FROM LESSON_COMPLETION lc
                         JOIN LESSON l ON l.LessonID = lc.LessonID
                         WHERE lc.LearnerID = NEW.LearnerID AND l.CourseID = NEW.CourseID);
+END$$
+
+-- The same on UPDATE: CourseXP = 999 typed by hand is replaced by the real value.
+-- Step 1 of rule_RecalcXP goes through here too and gets the same value.
+CREATE TRIGGER trg_COURSE_ENROLLMENT_BeforeUpdate_XP
+BEFORE UPDATE ON COURSE_ENROLLMENT
+FOR EACH ROW
+BEGIN
+    SET NEW.CourseXP = (SELECT COALESCE(SUM(lc.EarnedXP), 0)
+                        FROM LESSON_COMPLETION lc
+                        JOIN LESSON l ON l.LessonID = lc.LessonID
+                        WHERE lc.LearnerID = NEW.LearnerID AND l.CourseID = NEW.CourseID);
+END$$
+
+-- TotalXP can't be typed in either. A new learner has no enrolment yet, so it starts at 0;
+-- every UPDATE of LEARNER (step 2 of rule_RecalcXP included) sets it to SUM(CourseXP).
+CREATE TRIGGER trg_LEARNER_BeforeInsert_XP
+BEFORE INSERT ON LEARNER
+FOR EACH ROW
+BEGIN
+    SET NEW.TotalXP = 0;
+END$$
+
+CREATE TRIGGER trg_LEARNER_BeforeUpdate_XP
+BEFORE UPDATE ON LEARNER
+FOR EACH ROW
+BEGIN
+    SET NEW.TotalXP = (SELECT COALESCE(SUM(CourseXP), 0)
+                       FROM COURSE_ENROLLMENT
+                       WHERE LearnerID = NEW.UserID);
 END$$
 
 DELIMITER ;

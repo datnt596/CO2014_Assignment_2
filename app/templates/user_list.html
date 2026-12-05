@@ -27,7 +27,7 @@
     <thead><tr>{% for heading in ('ID','Username','Name','Email','Joined','Role','XP','Current streak','Actions') %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
     <tbody>{% for user in users %}<tr>
       <td>{{ user.UserID }}</td><td>{{ user.Username }}</td>
-      <td>{{ user.FirstName }} {{ user.LastName }}</td><td>{{ user.Email }}</td>
+      <td>{{ user.LastName }} {{ user.FirstName }}</td><td>{{ user.Email }}</td>
       <td>{{ user.JoinDate }}</td><td>{{ user.Role|title }}</td>
       <td>{{ user.TotalXP if user.TotalXP is not none else 'N/A' }}</td>
       <td>{% if not user.IsLearner %}N/A{% elif user.Streak is none %}Unavailable{% else %}{{ user.Streak }}{% endif %}</td>
