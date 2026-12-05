@@ -1,7 +1,6 @@
 # Screen 3.1: add, edit and delete one user (table USERS).
 # Every change goes through the 2.1 procedures: sp_InsertUser, sp_UpdateUser, sp_DeleteUser.
-# The procedures do the real validation; this file only checks what MySQL
-# would otherwise reject with a generic message (lengths, date format).
+# The procedures do the real validation; this file only checks what MySQL would otherwise reject with a generic message (lengths, date format).
 from datetime import date
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
@@ -18,7 +17,7 @@ LABELS = {"username": "Username", "email": "Email", "password": "Password",
 
 
 def _read_form():
-    """Form values as a dict, plus a list of error messages."""
+    #Form values as a dict, plus a list of error messages.
     f = request.form
     values = {key: f.get(key, "").strip() for key in MAX_LEN}
     values["password"] = f.get("password", "")          # spaces in a password are kept
@@ -41,7 +40,7 @@ def _read_form():
 
 
 def _load_user(user_id):
-    """One user with their roles, or None. Second item is a DB error message."""
+    #One user with their roles, or None. Second item is a DB error message.
     rows, err = query(
         "SELECT u.UserID, u.Username, u.Email, u.FirstName, u.LastName, u.JoinDate, "
         "       l.UserID IS NOT NULL AS IsLearner, i.UserID IS NOT NULL AS IsInstructor, "
