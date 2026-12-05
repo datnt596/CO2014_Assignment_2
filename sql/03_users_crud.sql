@@ -1,9 +1,13 @@
+-- 2.1: insert / update / delete a user (USERS + its LEARNER and/or INSTRUCTOR row).
+-- Inputs are checked here first so the app shows a clear message (errors 50101-50115);
+-- the CHECKs and triggers in 01_schema still apply.
 USE DuolingoDB;
 DROP PROCEDURE IF EXISTS sp_InsertUser;
 DROP PROCEDURE IF EXISTS sp_UpdateUser;
 DROP PROCEDURE IF EXISTS sp_DeleteUser;
 
 DELIMITER $$
+-- New user with one or both roles, in one transaction; returns NewUserID
 CREATE PROCEDURE sp_InsertUser(
     IN p_Username     VARCHAR(30),
     IN p_Email        VARCHAR(254),
@@ -19,12 +23,14 @@ BEGIN
     DECLARE v_msg VARCHAR(128);
     DECLARE v_id  INT;
 
+    -- on error: roll back, then pass the error on
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
         RESIGNAL;
     END;
 
+    -- trim; blank school / department -> NULL, no join date -> today
     SET p_Username   = TRIM(p_Username);
     SET p_Email      = TRIM(p_Email);
     SET p_FirstName  = TRIM(p_FirstName);
@@ -81,6 +87,7 @@ BEGIN
 
     START TRANSACTION;
 
+    -- only the SHA-256 hash of the password is stored (SC1)
     INSERT INTO USERS (Username, Email, PasswordHash, JoinDate, FirstName, LastName)
     VALUES (p_Username, p_Email, SHA2(p_Password, 256), p_JoinDate, p_FirstName, p_LastName);
     SET v_id = LAST_INSERT_ID();
@@ -98,6 +105,7 @@ BEGIN
     SELECT v_id AS NewUserID;
 END$$
 
+-- Edits the USERS row (not the roles); a blank password or NULL join date keeps the old one
 CREATE PROCEDURE sp_UpdateUser(
     IN p_UserID    INT,
     IN p_Username  VARCHAR(30),
@@ -168,6 +176,7 @@ BEGIN
     WHERE UserID = p_UserID;
 END$$
 
+-- Refused while the user manages a classroom or has an active subscription
 CREATE PROCEDURE sp_DeleteUser(
     IN p_UserID INT)
 BEGIN
@@ -176,12 +185,14 @@ BEGIN
     DECLARE v_league   INT;
     DECLARE v_classes  INT DEFAULT 0;
 
+    -- on error: roll back, then pass the error on
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
         RESIGNAL;
     END;
 
+    -- MAX() gives one row (NULL) even when the user doesn't exist
     SELECT MAX(Username) INTO v_username FROM USERS WHERE UserID = p_UserID;
     IF v_username IS NULL THEN
         SET v_msg = LEFT(CONCAT('User ', IFNULL(p_UserID, 'NULL'), ' does not exist.'), 128);
@@ -202,10 +213,12 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg, MYSQL_ERRNO = 50115;
     END IF;
 
+    -- their league, re-ranked after the delete
     SELECT MAX(LeagueID) INTO v_league FROM LEARNER WHERE UserID = p_UserID;
 
     START TRANSACTION;
 
+    -- follows can't cascade (see USER_FOLLOWS in 01_schema); the rest goes with the USERS row
     DELETE FROM USER_FOLLOWS WHERE FollowerID = p_UserID OR FolloweeID = p_UserID;
     DELETE FROM USERS WHERE UserID = p_UserID;
 

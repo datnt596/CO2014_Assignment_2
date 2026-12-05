@@ -1,117 +1,30 @@
 /* =========================================================================
    CO2014 Assignment 2 - Part 1.1: tables and constraints (MySQL)
    Duolingo-inspired learning platform (CC01, Group 04)
-
-   Source: Assignment 1 report v4 - section 3 (18 tables) and section 1.3
-   (semantic constraints SC1-SC15).
-   Target: MySQL 8.0.16 or later (CHECK constraints are enforced from 8.0.16).
-   Tested on MySQL 8.4.
-   Run order (file-name order; each file has one owner):
-              01_schema (Duc) -> 02a_trigger_sc8 (Duc, 2.2.1) -> 02b_trigger_xp (Phuc, 2.2.2)
-              -> 03_users_crud (Dat, 2.1) -> 04a_search_users (Duy, 2.3a)
-              -> 04b_leaderboard (Hung, 2.3b) -> 05a_fn_streak (Duy, 2.4a)
-              -> 05b_fn_progress (Hung, 2.4b) -> 06_seed (Phuc) -> 07_demo (Duc).
-              The seed runs after the triggers so XP is filled in and SC8 is checked.
+   Source: Assignment 1 report v4, section 3 (18 tables) and 1.3 (SC1-SC15).
+   MySQL 8.0.16 or later (CHECKs are enforced from 8.0.16), tested on 8.4.
+   Run the files in name order: 01_schema (Duc), 02a (Duc, 2.2.1), 02b (Phuc, 2.2.2),
+   03 (Dat, 2.1), 04a (Duy, 2.3a), 04b (Hung, 2.3b), 05a (Duy, 2.4a), 05b (Hung, 2.4b),
+   06_seed (Phuc), 07_demo (Duc).
    WARNING: this script DROPS and recreates the DuolingoDB database.
 
-   -------------------------------------------------------------------------
    Changes from the Assignment 1 mapping
-   * USER is named USERS (USER is an SQL keyword; USERS also reads better).
-   * LEARNER gets a stored TotalXP column (default 0). Assignment 1 left it
-     derived; part 2.2.2 needs a trigger that keeps a stored value updated.
-   * ASSIGNMENT_SUBMISSION references CLASSROOM_ENROLLMENT(LearnerID,
-     ClassroomID) instead of LEARNER directly. That single foreign key
-     enforces SC15 "only classroom members can submit" without a trigger,
-     and still guarantees that LearnerID is a learner.
-   * TotalLearners (COURSE) and StudentCount (CLASSROOM) stay derived: count
-     COURSE_ENROLLMENT / CLASSROOM_ENROLLMENT rows when needed, so the
-     SC9 / SC13 "must equal the count" rules can never go stale.
+   * USER is named USERS (USER is an SQL keyword).
+   * LEARNER.TotalXP is stored (default 0) so 2.2.2 can keep it up to date.
+   * ASSIGNMENT_SUBMISSION references CLASSROOM_ENROLLMENT, so the foreign key
+     itself enforces SC15 "only classroom members can submit".
+   * TotalLearners (COURSE) and StudentCount (CLASSROOM) stay derived: counted when read.
 
-   Conventions for every script
-   * Wrap every procedure, function and trigger in  DELIMITER $$ ... $$
-     and switch back with  DELIMITER ;  (see the trigger section below).
-   * Write table names exactly as here (UPPER_SNAKE). MySQL in Docker/Linux
-     is case-sensitive for table names: USERS works, users does not.
-   * Text is VARCHAR / TEXT. The database is utf8mb4, so Vietnamese just works.
-   * Raise errors with
-         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = msg, MYSQL_ERRNO = 50101;
-     MESSAGE_TEXT must be a variable or a literal, at most 128 characters.
-   * Error numbers (MYSQL_ERRNO):
-       51SSn  rules in this file (SS = SC number, n = rule): 51031 = SC3 rule 1
-              51001 / 51002 = user role (specialization) rules
-       501nn  2.1 user procedures      502nn  2.2 triggers
-       503nn  2.3 query procedures     504nn  2.4 functions (MySQL functions can SIGNAL)
-   * Declare functions READS SQL DATA. Binary logging is on by default, and
-     CREATE FUNCTION without it fails with error 1418.
-   * MySQL triggers run once per row (FOR EACH ROW) and use NEW / OLD.
-     A trigger can't change the table it belongs to (error 1442), and rows
-     removed by ON DELETE CASCADE do NOT fire their table's triggers.
-   * "Not in the future" checks use the server clock. In Docker, start MySQL
-     with -e TZ=Asia/Ho_Chi_Minh.
-
-   Where each Assignment 1 rule is enforced
-   SC1   USERS checks (username, email, SHA-256 hash, names);
-         JoinDate <= today: trg_USERS_BeforeInsert / trg_USERS_BeforeUpdate
-   SC2   LEARNER checks
-   SC3   USER_FOLLOWS key + CK_USER_FOLLOWS_NotSelf; dates: rule_FollowDates
-         (trg_USER_FOLLOWS_*); a later JoinDate: trg_USERS_BeforeUpdate
-   SC4   rule_ClassroomJoin (trg_CLASSROOM_ENROLLMENT_*), trg_CLASSROOM_BeforeUpdate
-   SC5   COURSE checks + UQ_COURSE_Title
-   SC6   UNIT / LESSON checks + UQ_LESSON_OrderInUnit; trg_UNIT_*: a new unit
-         gets the next number, only the last unit can be deleted, numbers can't change
-   SC7   rule_LessonPrerequisite (trg_LESSON_*)
-   SC8   one-row parts: LESSON_COMPLETION checks (XP, accuracy).
-         Enrolment, prerequisite and "not in the future": 02a_trigger_sc8.sql (part 2.2.1).
-   SC9   CourseXP and TotalXP: 02b_trigger_xp.sql (part 2.2.2). TotalLearners: counted when read.
-   SC10  LEAGUE checks, LEARNER checks + UQ_LEARNER_LeagueRank, rule_LeagueRank
-         (rank <= learners in the league), sp_RefreshLeagueRanks (rank by WeeklyXP).
-         "WeeklyXP = XP earned that week": keep it in step in 02b_trigger_xp.sql.
-   SC11  SHOP_ITEM / ITEM_PURCHASE checks, trg_ITEM_PURCHASE_BeforeInsert (price,
-         balance, deduct gems), trg_ITEM_PURCHASE_BeforeUpdate (no edits)
-   SC12  SUBSCRIPTION checks + UQ_SUBSCRIPTION_Learner (renewal updates the one row);
-         Active only inside its period: rule_SubscriptionActive. Nothing fires when
-         EndDate passes, so run the expiry UPDATE at the end of this file before
-         reading statuses.
-   SC13  CLASSROOM checks + UQ_CLASSROOM_Code; rule_ClassroomJoin (date rules +
-         automatic course enrolment); trg_USERS_BeforeUpdate.
-         "Private classrooms need the code" belongs in the join procedure: the
-         code a learner types is not stored anywhere. StudentCount: counted when read.
-   SC14  ASSIGNMENT / ASSIGNMENT_EXERCISE_TYPE checks, trg_ASSIGNMENT_EXERCISE_TYPE_*
-   SC15  FK_ASSIGNMENT_SUBMISSION_MEMBER + ASSIGNMENT_SUBMISSION checks.
-         "Only the managing instructor may mark Reviewed" belongs in the review
-         procedure: the table does not record who is acting.
-   USER specialization (total, overlapping): trg_LEARNER_KeepRole and
-         trg_INSTRUCTOR_KeepRole stop a user losing their last role.
-         sp_InsertUser creates the role row in the same transaction.
-
-   Notes for the other scripts
-   * 2.1 users: insert USERS + LEARNER and/or INSTRUCTOR rows in one
-     transaction. To delete a user, first delete their USER_FOLLOWS rows in
-     both directions (those FKs can't cascade: MySQL forbids a CHECK on
-     cascading columns, and CK_USER_FOLLOWS_NotSelf needs them). LEARNER,
-     INSTRUCTOR and the learner's records then cascade. A user who still
-     manages a classroom can't be deleted. After deleting a learner who was
-     in a league, CALL sp_RefreshLeagueRanks(<their LeagueID>).
-   * 2.2: put your triggers in 02a_trigger_sc8.sql / 02b_trigger_xp.sql. MySQL allows several triggers
-     for the same table and event. Cascaded deletes don't fire triggers, so
-     deleting a user won't run your LESSON_COMPLETION delete trigger.
-   * 2.2.2: maintain COURSE_ENROLLMENT.CourseXP first, then LEARNER.TotalXP
-     (and WeeklyXP, then CALL sp_RefreshLeagueRanks).
-   * Seed data:
-     - PasswordHash = SHA2('<text>', 256)
-     - insert the units of a course in order 1, 2, 3 ...
-     - set LeagueID + WeeklyXP, leave CurrentRank NULL, then
-       CALL sp_RefreshLeagueRanks(NULL) to rank every league
-     - a purchase must have GemsSpent = Quantity x GemCost; it deducts gems
-     - joining a classroom enrols the learner in its course automatically
-     - insert an assignment and its exercise types together
-     - base dates on CURDATE() / NOW() so Active subscriptions and the
-       "not in the future" checks still hold on presentation day
+   Each rule is marked "SCn" where it is enforced below. SC8 (enrolment, prerequisite)
+   is in 02a_trigger_sc8.sql; CourseXP, TotalXP and WeeklyXP are kept by 02b_trigger_xp.sql.
+   Not enforced: "private classes need the code" (SC13: the typed code isn't stored) and
+   "only the managing instructor marks Reviewed" (SC15: the table doesn't record who acts).
+   Errors: MYSQL_ERRNO 51SSn here (SS = SC number, n = rule: 51031 = SC3 rule 1;
+   51001 / 51002 = user roles), 501nn 2.1, 502nn 2.2, 503nn 2.3, 504nn 2.4.
    ========================================================================= */
 
 DROP DATABASE IF EXISTS DuolingoDB;
--- utf8mb4 stores Vietnamese. _as_ci = case-insensitive, accent-sensitive:
--- 'Linh@Mail.com' and 'linh@mail.com' count as the same email.
+-- utf8mb4 for Vietnamese. _as_ci: case-insensitive, accent-sensitive, so A@x.com = a@x.com
 CREATE DATABASE DuolingoDB CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_ci;
 USE DuolingoDB;
 
@@ -132,7 +45,7 @@ CREATE TABLE USERS (
     CONSTRAINT PK_USERS PRIMARY KEY (UserID),
     CONSTRAINT UQ_USERS_Username UNIQUE (Username),
     CONSTRAINT UQ_USERS_Email UNIQUE (Email),
-    -- SC1: no spaces. 3-30 characters: letters, digits, dot, underscore.
+    -- SC1: 3-30 letters, digits, dots or underscores
     CONSTRAINT CK_USERS_Username CHECK (REGEXP_LIKE(Username, '^[A-Za-z0-9._]{3,30}$', 'c')),
     -- SC1: name@domain.tld, exactly one @, no spaces or unusual characters
     CONSTRAINT CK_USERS_Email CHECK (
@@ -140,7 +53,7 @@ CREATE TABLE USERS (
         AND Email NOT LIKE '%..%'
         AND Email NOT LIKE '.%'
         AND Email NOT LIKE '%.@%'),
-    -- SC1: never plaintext. Only a SHA-256 hash fits: exactly 64 hex digits.
+    -- SC1: a SHA-256 hash (64 hex digits), never plaintext
     CONSTRAINT CK_USERS_PasswordHash CHECK (REGEXP_LIKE(PasswordHash, '^[0-9A-Fa-f]{64}$')),
     CONSTRAINT CK_USERS_FirstName CHECK (CHAR_LENGTH(TRIM(FirstName)) > 0),
     CONSTRAINT CK_USERS_LastName CHECK (CHAR_LENGTH(TRIM(LastName)) > 0)
@@ -177,7 +90,7 @@ CREATE TABLE LEARNER (
     HeartsCount   INT NOT NULL DEFAULT 5,
     CurrentStreak INT NOT NULL DEFAULT 0,
     DailyGoalXP   INT NOT NULL DEFAULT 20,
-    -- Derived (SC9): sum of the learner's EarnedXP. Kept up to date by the 2.2.2 triggers.
+    -- Derived (SC9): sum of the learner's EarnedXP, kept by the 2.2.2 triggers
     TotalXP       INT NOT NULL DEFAULT 0,
     -- COMPETES_IN (1:N) merged here. All three are NULL for unranked learners.
     LeagueID      INT NULL,
@@ -228,8 +141,7 @@ CREATE TABLE USER_FOLLOWS (
 
     -- SC3: a pair of users appears at most once
     CONSTRAINT PK_USER_FOLLOWS PRIMARY KEY (FollowerID, FolloweeID),
-    -- No ON DELETE CASCADE: MySQL forbids a CHECK on columns that cascade, and
-    -- the SC3 check below needs both. sp_DeleteUser removes follow rows first.
+    -- No cascade (MySQL forbids it on columns a CHECK uses); sp_DeleteUser deletes these first
     CONSTRAINT FK_USER_FOLLOWS_Follower FOREIGN KEY (FollowerID) REFERENCES USERS (UserID),
     CONSTRAINT FK_USER_FOLLOWS_Followee FOREIGN KEY (FolloweeID) REFERENCES USERS (UserID),
     -- SC3: nobody follows themselves
@@ -294,8 +206,7 @@ CREATE TABLE LESSON (
     CONSTRAINT CK_LESSON_Order CHECK (LessonOrder > 0),                             -- SC6
     CONSTRAINT CK_LESSON_BaseXP CHECK (BaseXPReward > 0),                           -- SC6
     CONSTRAINT CK_LESSON_Type CHECK (LessonType IN ('Standard', 'Practice', 'Story', 'Review'))
-    -- SC7 "not its own prerequisite" is in rule_LessonPrerequisite:
-    -- MySQL CHECKs can't refer to an AUTO_INCREMENT column.
+    -- SC7 "not its own prerequisite": rule_LessonPrerequisite (CHECKs can't use AUTO_INCREMENT)
 );
 
 
@@ -318,7 +229,7 @@ CREATE TABLE SHOP_ITEM (
     CONSTRAINT CK_SHOP_ITEM_MaxEquip CHECK (MaxEquipLimit >= 0)                     -- SC11
 );
 
--- PURCHASES (M:N). PurchaseDate is part of the key so the same item can be bought again later.
+-- PURCHASES (M:N). PurchaseDate is in the key, so an item can be bought again later.
 CREATE TABLE ITEM_PURCHASE (
     LearnerID    INT      NOT NULL,
     ItemID       INT      NOT NULL,
@@ -351,7 +262,7 @@ CREATE TABLE SUBSCRIPTION (
     CONSTRAINT CK_SUBSCRIPTION_Price CHECK (Price >= 0),
     CONSTRAINT CK_SUBSCRIPTION_Period CHECK (EndDate > StartDate),
     CONSTRAINT CK_SUBSCRIPTION_Status CHECK (Status IN ('Active', 'Expired', 'Cancelled'))
-    -- SC12 "Active only while today is inside the period" is rule_SubscriptionActive.
+    -- SC12 "Active only inside the period": rule_SubscriptionActive
 );
 
 
@@ -364,7 +275,7 @@ CREATE TABLE COURSE_ENROLLMENT (
     LearnerID    INT  NOT NULL,
     CourseID     INT  NOT NULL,
     EnrolledDate DATE NOT NULL DEFAULT (CURRENT_DATE),
-    -- Derived (SC9): sum of EarnedXP for this course. Kept up to date by the 2.2.2 triggers.
+    -- Derived (SC9): sum of EarnedXP in this course, kept by the 2.2.2 triggers
     CourseXP     INT  NOT NULL DEFAULT 0,
 
     CONSTRAINT PK_COURSE_ENROLLMENT PRIMARY KEY (LearnerID, CourseID),
@@ -427,7 +338,7 @@ CREATE TABLE CLASSROOM_ENROLLMENT (
     CONSTRAINT FK_CLASSROOM_ENROLLMENT_CLASSROOM FOREIGN KEY (ClassroomID) REFERENCES CLASSROOM (ClassroomID) ON DELETE CASCADE
 );
 
--- Weak entity: identified by its classroom + AssignmentNo. Schedule is flattened to StartDate, DueDate.
+-- Weak entity (classroom + AssignmentNo). Schedule is flattened to StartDate, DueDate.
 CREATE TABLE ASSIGNMENT (
     ClassroomID     INT          NOT NULL,
     AssignmentNo    INT          NOT NULL,
@@ -470,11 +381,10 @@ CREATE TABLE ASSIGNMENT_SUBMISSION (
 
     -- SC15: one row per learner and assignment
     CONSTRAINT PK_ASSIGNMENT_SUBMISSION PRIMARY KEY (LearnerID, ClassroomID, AssignmentNo),
-    -- SC15: only a member of the classroom can submit. Leaving the classroom removes the submissions.
+    -- SC15: only classroom members submit; leaving the classroom removes the submissions
     CONSTRAINT FK_ASSIGNMENT_SUBMISSION_MEMBER FOREIGN KEY (LearnerID, ClassroomID)
         REFERENCES CLASSROOM_ENROLLMENT (LearnerID, ClassroomID) ON DELETE CASCADE,
-    -- No cascade: an assignment - or its whole classroom - can't be deleted while
-    -- it has submissions. Remove the submissions first.
+    -- No cascade: an assignment (or classroom) with submissions can't be deleted
     CONSTRAINT FK_ASSIGNMENT_SUBMISSION_ASSIGNMENT FOREIGN KEY (ClassroomID, AssignmentNo)
         REFERENCES ASSIGNMENT (ClassroomID, AssignmentNo),
     -- SC15
@@ -489,15 +399,13 @@ CREATE TABLE ASSIGNMENT_SUBMISSION (
 );
 
 
--- (DELIMITER must come right after a statement, with no comment in between,
--- or the mysql command-line client won't recognise it.)
+-- (USE again so that a statement, not a comment, comes right before DELIMITER)
 USE DuolingoDB;
 DELIMITER $$
 
 /* =========================================================================
-   Rules a CHECK or FOREIGN KEY can't express: they compare several rows or
-   tables, or use today's date. A rule needed by both the INSERT and the
-   UPDATE trigger lives in one rule_* procedure that both triggers call.
+   Rules a CHECK or FOREIGN KEY can't express (several rows, other tables, today's date).
+   A rule needed on both INSERT and UPDATE is a rule_* procedure both triggers call.
    ========================================================================= */
 
 -- ---------- SC1: JoinDate is not in the future ----------
@@ -510,8 +418,7 @@ BEGIN
     END IF;
 END$$
 
--- SC1, plus SC3 and SC13 from the other side: moving a JoinDate later must not
--- leave follows or classroom memberships dated before the account existed.
+-- SC1, plus SC3 / SC13: a later JoinDate can't leave follows or class joins dated before it
 CREATE TRIGGER trg_USERS_BeforeUpdate BEFORE UPDATE ON USERS
 FOR EACH ROW
 BEGIN
@@ -542,8 +449,7 @@ BEGIN
 END$$
 
 -- ---------- User specialization is total: a user keeps at least one role ----------
--- Deleting the whole user cascades without firing these, so only removing a
--- single role row is checked.
+-- (deleting the whole user cascades without firing these)
 CREATE TRIGGER trg_LEARNER_KeepRole AFTER DELETE ON LEARNER
 FOR EACH ROW
 BEGIN
@@ -659,8 +565,7 @@ BEGIN
 END$$
 
 -- ---------- SC6: unit numbers in a course run 1, 2, 3 ... with no gaps ----------
--- Kept true by three simple rules: a new unit takes the next number, only the
--- last unit can be deleted, and unit numbers never change.
+-- (a new unit takes the next number, only the last unit can be deleted, numbers never change)
 CREATE TRIGGER trg_UNIT_BeforeInsert BEFORE INSERT ON UNIT
 FOR EACH ROW
 BEGIN
@@ -697,10 +602,8 @@ BEGIN
 END$$
 
 -- ---------- SC7: a prerequisite is in the same course and comes strictly earlier ----------
--- (lower unit, or same unit with a lower LessonOrder). Every step of a chain goes
--- strictly backwards, so a cycle is impossible: no recursive check is needed.
--- On UPDATE, lessons that depend on this one are checked too (moving a lesson
--- can break its dependents).
+-- (lower unit, or same unit and lower LessonOrder): chains only go backwards, so no cycles.
+-- On UPDATE, the lessons that depend on this one are checked too.
 CREATE PROCEDURE rule_LessonPrerequisite(
     IN p_lesson INT, IN p_title VARCHAR(100), IN p_course INT, IN p_unit INT,
     IN p_order INT, IN p_prereq INT, IN p_check_dependents BOOLEAN)
@@ -753,8 +656,7 @@ CREATE TRIGGER trg_LESSON_BeforeUpdate BEFORE UPDATE ON LESSON
 FOR EACH ROW CALL rule_LessonPrerequisite(NEW.LessonID, NEW.Title, NEW.CourseID, NEW.UnitNumber,
     NEW.LessonOrder, NEW.PrerequisiteLessonID, TRUE)$$
 
--- ---------- SC10: ranks ----------
--- A rank can't be larger than the number of learners in that league.
+-- ---------- SC10: a rank can't exceed the number of learners in the league ----------
 CREATE PROCEDURE rule_LeagueRank(IN p_user INT, IN p_league INT, IN p_rank INT)
 BEGIN
     DECLARE msg VARCHAR(128);
@@ -775,10 +677,9 @@ FOR EACH ROW CALL rule_LeagueRank(NEW.UserID, NEW.LeagueID, NEW.CurrentRank)$$
 CREATE TRIGGER trg_LEARNER_BeforeUpdate BEFORE UPDATE ON LEARNER
 FOR EACH ROW CALL rule_LeagueRank(NEW.UserID, NEW.LeagueID, NEW.CurrentRank)$$
 
--- Rank = position by WeeklyXP inside the league (ties: lower UserID first).
--- A trigger on LEARNER can't update LEARNER in MySQL (error 1442), so call this
--- after changing league data. NULL = every league.
--- Two steps, because MySQL checks UQ_LEARNER_LeagueRank row by row.
+-- Rank = position by WeeklyXP in the league (ties: lower UserID first); NULL = every league.
+-- A LEARNER trigger can't update LEARNER (error 1442), so call this after league changes.
+-- Ranks are cleared first because UQ_LEARNER_LeagueRank is checked row by row.
 CREATE PROCEDURE sp_RefreshLeagueRanks(IN p_league INT)
 BEGIN
     UPDATE LEARNER SET CurrentRank = NULL
@@ -794,7 +695,7 @@ BEGIN
 END$$
 
 -- ---------- SC11: GemsSpent = Quantity x GemCost, the learner can afford it, gems are deducted ----------
--- (If anything fails, the whole INSERT is undone, including the deduction.)
+-- (a failed INSERT also undoes the deduction)
 CREATE TRIGGER trg_ITEM_PURCHASE_BeforeInsert BEFORE INSERT ON ITEM_PURCHASE
 FOR EACH ROW
 BEGIN
@@ -886,13 +787,8 @@ END$$
 DELIMITER ;
 
 
-/* =========================================================================
-   SC12 housekeeping. Nothing fires when a date passes, so run this before
-   showing subscriptions (or schedule it daily):
-
-   UPDATE SUBSCRIPTION SET Status = 'Expired'
-   WHERE Status = 'Active' AND EndDate < CURDATE();
-   ========================================================================= */
+-- SC12: nothing fires when EndDate passes, so before showing subscriptions run
+--   UPDATE SUBSCRIPTION SET Status = 'Expired' WHERE Status = 'Active' AND EndDate < CURDATE();
 
 -- Expect 18 tables, 22 triggers, 6 procedures
 SELECT (SELECT COUNT(*) FROM information_schema.TABLES   WHERE TABLE_SCHEMA = 'DuolingoDB')   AS TableCount,

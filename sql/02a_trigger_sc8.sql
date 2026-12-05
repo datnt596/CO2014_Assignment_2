@@ -1,21 +1,6 @@
--- 2.2.1  SC8: a learner completes a lesson only after enrolling in its course,
---        and only after completing the lesson's prerequisite.
--- Every statement that could break SC8, and what stops it:
---   INSERT LESSON_COMPLETION              rule_LessonCompletion_SC8               50201-50204
---   UPDATE LESSON_COMPLETION  new values  rule_LessonCompletion_SC8               50201-50204
---                             old values  rule_LessonCompletion_Removal_SC8       50207 (learner or lesson changed)
---   DELETE LESSON_COMPLETION              rule_LessonCompletion_Removal_SC8       50207
---   UPDATE COURSE_ENROLLMENT              trg_COURSE_ENROLLMENT_BeforeUpdate_SC8  50205, 50208
---   DELETE COURSE_ENROLLMENT              trg_COURSE_ENROLLMENT_BeforeDelete      50205
---   UPDATE LESSON  new prerequisite       trg_LESSON_BeforeUpdate_PrereqSC8       50206
---                  another course         trg_LESSON_BeforeUpdate_CourseSC8       50209
---   DELETE LESSON                         FK_LESSON_COMPLETION_LESSON (no cascade)
---   INSERT COURSE_ENROLLMENT / INSERT LESSON can't break SC8: nothing is completed yet.
--- Notes
---   * Doing a lesson again updates its row, so CompletedAt is the latest attempt: SC8 checks
---     that the prerequisite is completed, not which CompletedAt is earlier.
---   * Triggers run row by row: to delete several completions in one statement, delete the
---     later lessons first (e.g. ORDER BY LessonID DESC).
+-- 2.2.1: SC8, a learner completes a lesson only after enrolling in its course and
+-- completing its prerequisite. Checked on INSERT/UPDATE/DELETE of LESSON_COMPLETION,
+-- UPDATE/DELETE of COURSE_ENROLLMENT and UPDATE of LESSON (errors 50201-50209).
 USE DuolingoDB;
 
 DROP TRIGGER IF EXISTS trg_LESSON_COMPLETION_BeforeInsert;
@@ -79,6 +64,7 @@ BEGIN
             SET MESSAGE_TEXT = v_msg, MYSQL_ERRNO = 50203;
     END IF;
 
+    -- existence only, not time order: redoing the prerequisite moves its CompletedAt later
     IF v_prereq_id IS NOT NULL THEN
         SELECT COUNT(*)
           INTO v_prereq_done
@@ -95,13 +81,11 @@ BEGIN
     END IF;
 END$$
 
--- A completion goes away: DELETE, or an UPDATE that moves it to another learner or lesson.
--- Refuse while the same learner has completed a lesson that needs it as prerequisite,
--- counting the moved row itself (lesson 8 moved to lesson 9, which needs lesson 8).
+-- A completion is deleted or moved away: refuse while a completed lesson still needs it
 CREATE PROCEDURE rule_LessonCompletion_Removal_SC8(
     IN p_learner_id     INT,
     IN p_lesson_id      INT,
-    IN p_new_learner_id INT,    -- where an UPDATE moves the row; NULL for DELETE
+    IN p_new_learner_id INT,    -- new place on UPDATE, NULL on DELETE
     IN p_new_lesson_id  INT
 )
 BEGIN
@@ -115,7 +99,7 @@ BEGIN
        AND (EXISTS (SELECT 1
                       FROM LESSON_COMPLETION lc
                      WHERE lc.LearnerID = p_learner_id AND lc.LessonID = l.LessonID)
-            OR (l.LessonID = p_new_lesson_id AND p_new_learner_id = p_learner_id));
+            OR (l.LessonID = p_new_lesson_id AND p_new_learner_id = p_learner_id));  -- the moved row itself needs it
 
     IF v_needs > 0 THEN
         SET v_msg = LEFT(CONCAT('Cannot remove lesson ', p_lesson_id, ' from learner ', p_learner_id,
@@ -137,13 +121,13 @@ BEFORE UPDATE ON LESSON_COMPLETION
 FOR EACH ROW
 BEGIN
     CALL rule_LessonCompletion_SC8(NEW.LearnerID, NEW.LessonID, NEW.CompletedAt);
-    -- Moved to another learner or lesson: for the old pair this works like a DELETE
+    -- row moved: the old pair goes away, as in a DELETE
     IF NEW.LearnerID <> OLD.LearnerID OR NEW.LessonID <> OLD.LessonID THEN
         CALL rule_LessonCompletion_Removal_SC8(OLD.LearnerID, OLD.LessonID, NEW.LearnerID, NEW.LessonID);
     END IF;
 END$$
 
--- Deleting a user removes their completions by cascade, which skips this trigger
+-- Several at once: delete the later lessons first (triggers run row by row)
 CREATE TRIGGER trg_LESSON_COMPLETION_BeforeDelete
 BEFORE DELETE ON LESSON_COMPLETION
 FOR EACH ROW
@@ -173,8 +157,7 @@ BEGIN
     END IF;
 END$$
 
--- The enrolment of completed lessons can't move to another learner or course (same rule
--- as the DELETE above), and EnrolledDate can't move after the first completed lesson.
+-- An enrolment with completions can't move; EnrolledDate can't be after the first completion
 CREATE TRIGGER trg_COURSE_ENROLLMENT_BeforeUpdate_SC8
 BEFORE UPDATE ON COURSE_ENROLLMENT
 FOR EACH ROW
@@ -233,8 +216,7 @@ BEGIN
     END IF;
 END$$
 
--- A lesson that learners completed can't move to another course: those completions
--- would belong to a course the learners may not be enrolled in.
+-- A completed lesson can't move to another course (learners may not be enrolled there)
 CREATE TRIGGER trg_LESSON_BeforeUpdate_CourseSC8
 BEFORE UPDATE ON LESSON
 FOR EACH ROW

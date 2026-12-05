@@ -1,6 +1,6 @@
 -- 2.3a: literal substring search; role membership includes overlapping roles.
 -- NULL/blank controls default to all / username / asc. XP NULLs sort last.
--- Full names are read in Vietnamese order, LastName + ' ' + FirstName, as in the leaderboard (2.3b).
+-- Full names match in Vietnamese order (LastName FirstName), like 2.3b.
 USE DuolingoDB;
 DROP PROCEDURE IF EXISTS sp_SearchUsers;
 DELIMITER $$

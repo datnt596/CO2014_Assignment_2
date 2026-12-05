@@ -1,3 +1,6 @@
+-- 06: sample data, at least 5 rows per table. Run after 01-05b, so the triggers check
+-- every row and fill in the XP. Dates are relative to CURDATE() / NOW(), so subscriptions,
+-- streaks and this week's leagues still fit on the day of the demo.
 USE DuolingoDB;
 
 SET @week_start = DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY);   -- this Monday
@@ -37,7 +40,7 @@ INSERT INTO LEAGUE (LeagueID, TierName, TierOrder, WeekStartDate, WeekEndDate, M
 
 /* ------------------------------------------------------------------------
    LEARNER: TotalXP stays 0 and CurrentRank NULL here (triggers / refresh fill them).
-   League members start with WeeklyXP = 0.
+   League members start with WeeklyXP = 0; learners 7, 12 and 18 are in no league.
    ------------------------------------------------------------------------ */
 INSERT INTO LEARNER (UserID, GemsBalance, HeartsCount, CurrentStreak, DailyGoalXP, LeagueID, WeeklyXP) VALUES
 ( 1, 1500, 5, 7, 30, 1, 0),
@@ -56,6 +59,7 @@ INSERT INTO LEARNER (UserID, GemsBalance, HeartsCount, CurrentStreak, DailyGoalX
 (16,  260, 5, 0, 20, 4, 0),
 (18,    0, 5, 0, 10, NULL, NULL);
 
+-- INSTRUCTOR: 11 and 16 are also learners (overlapping roles); 14, 15 and 17 only teach
 INSERT INTO INSTRUCTOR (UserID, SchoolName, Department, TeacherBio, VerifiedStatus) VALUES
 (11, 'THCS Nguyễn Du',                    'Toán',              'Giáo viên Toán 10 năm kinh nghiệm, thích dạy bằng trò chơi.', TRUE),
 (14, 'THPT Chuyên Lê Hồng Phong',         'Tiếng Anh',         'Giáo viên tiếng Anh, chứng chỉ IELTS 8.0, phụ trách các lớp luyện nghe nói.', TRUE),
@@ -134,7 +138,7 @@ INSERT INTO LESSON (LessonID, Title, LessonOrder, BaseXPReward, LessonType, Cour
 (20, 'Checkmate in One',       3, 20, 'Practice', 6, 1, 19);
 
 /* ------------------------------------------------------------------------
-   SHOP_ITEM
+   SHOP_ITEM: all four categories
    ------------------------------------------------------------------------ */
 INSERT INTO SHOP_ITEM (ItemID, ItemName, Category, GemCost, MaxEquipLimit) VALUES
 (1, 'Streak Freeze',           'Power-up', 200, 2),
@@ -293,6 +297,8 @@ INSERT INTO LESSON_COMPLETION (LearnerID, LessonID, CompletedAt, EarnedXP, Accur
 -- 16 phuong.ly (also an instructor): one Math lesson
 INSERT INTO LESSON_COMPLETION (LearnerID, LessonID, CompletedAt, EarnedXP, Accuracy) VALUES
 (16, 14, CURDATE() - INTERVAL 5 DAY + INTERVAL 19 HOUR, 10, 85.00);
+
+-- 18 test.account: not enrolled in any course (nothing to insert)
 
 /* ------------------------------------------------------------------------
    ITEM_PURCHASE: GemsSpent = Quantity x GemCost, gems deducted by the trigger.

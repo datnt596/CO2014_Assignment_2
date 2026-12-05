@@ -1,4 +1,4 @@
-# DB password, each person keeps their own (app/.env.example is the template)
+# DB password, each person keeps their own
 .env
 
 # Python cache

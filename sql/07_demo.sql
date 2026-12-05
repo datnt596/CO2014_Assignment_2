@@ -111,7 +111,7 @@ UPDATE LESSON
 ROLLBACK;
 
 
--- 9a. Blocked DELETE on LESSON_COMPLETION (50207): lesson 2 is completed, so its prerequisite can't be removed
+-- 9a. Blocked DELETE on LESSON_COMPLETION (50207): lesson 2 still needs lesson 1
 START TRANSACTION;
 INSERT INTO LESSON_COMPLETION (LearnerID, LessonID, CompletedAt, EarnedXP, Accuracy)
 VALUES (@learner_ok, @lesson_1, NOW(), 10, 95.00),
@@ -121,8 +121,7 @@ DELETE FROM LESSON_COMPLETION
 ROLLBACK;
 
 
--- 9b. Blocked UPDATE on LESSON_COMPLETION (50207): the lesson-1 completion is moved to lesson 2,
---     which needs lesson 1 (BEFORE UPDATE still sees the old row, so this needs its own check)
+-- 9b. Blocked UPDATE on LESSON_COMPLETION (50207): lesson 1 moved to lesson 2, which needs it
 START TRANSACTION;
 INSERT INTO LESSON_COMPLETION (LearnerID, LessonID, CompletedAt, EarnedXP, Accuracy)
 VALUES (@learner_ok, @lesson_1, NOW(), 10, 95.00);
@@ -132,8 +131,7 @@ UPDATE LESSON_COMPLETION
 ROLLBACK;
 
 
--- 9c. Blocked UPDATE on COURSE_ENROLLMENT (50208): EnrolledDate moved after the first completed lesson
---     (minh.nguyen enrolled in English weeks before his first lesson there)
+-- 9c. Blocked UPDATE on COURSE_ENROLLMENT (50208): EnrolledDate moved after a completion
 START TRANSACTION;
 UPDATE COURSE_ENROLLMENT
    SET EnrolledDate = CURDATE()
@@ -141,7 +139,7 @@ UPDATE COURSE_ENROLLMENT
 ROLLBACK;
 
 
--- 9d. Blocked UPDATE on COURSE_ENROLLMENT (50205): an enrolment with completed lessons moved to another course
+-- 9d. Blocked UPDATE on COURSE_ENROLLMENT (50205): enrolment with completions moved to another course
 START TRANSACTION;
 UPDATE COURSE_ENROLLMENT
    SET CourseID = 3
@@ -149,7 +147,7 @@ UPDATE COURSE_ENROLLMENT
 ROLLBACK;
 
 
--- 9e. Blocked UPDATE on LESSON (50209): lesson 7, completed by 3 learners, moved to the English course
+-- 9e. Blocked UPDATE on LESSON (50209): completed lesson 7 moved to another course
 START TRANSACTION;
 UPDATE LESSON
    SET CourseID = 1, UnitNumber = 2, LessonOrder = 4
@@ -207,8 +205,7 @@ VALUES (12, 1, CURDATE(), 999);
 SELECT LearnerID, CourseID, CourseXP FROM COURSE_ENROLLMENT WHERE LearnerID = 12;
 ROLLBACK;
 
--- 14a. Derived values can't be typed in: CourseXP 999 and TotalXP 5 are replaced by the real values
---      (minh.nguyen: 102 XP in English, 142 XP in total)
+-- 14a. Same on UPDATE: CourseXP 999 and TotalXP 5 are replaced by the real 102 and 142
 START TRANSACTION;
 UPDATE COURSE_ENROLLMENT SET CourseXP = 999 WHERE LearnerID = 1 AND CourseID = 1;
 UPDATE LEARNER SET TotalXP = 5 WHERE UserID = 1;
@@ -281,7 +278,7 @@ CALL sp_SearchUsers(NULL, 'both', NULL, NULL, 'name', 'asc');
 -- 24. Instructors who joined in the last 365 days, oldest first (thu.nguyen joined earlier, so she is left out)
 CALL sp_SearchUsers(NULL, 'instructor', CURDATE() - INTERVAL 365 DAY, CURDATE(), 'join_date', 'asc');
 
--- 25. Vietnamese keyword: matches the family name "Nguyễn"; a full name in Vietnamese order works too
+-- 25. Vietnamese keywords: the family name "Nguyễn", then the full name "Nguyễn Văn Minh"
 CALL sp_SearchUsers('Nguyễn', 'all', NULL, NULL, 'name', 'asc');
 CALL sp_SearchUsers('Nguyễn Văn Minh', NULL, NULL, NULL, NULL, NULL);
 
