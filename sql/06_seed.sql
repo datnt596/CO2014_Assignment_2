@@ -1,5 +1,4 @@
--- 06: sample data, at least 5 rows per table. Run after 01-05b, so the triggers check
--- every row and fill in the XP. Dates are relative to CURDATE() / NOW(), so subscriptions,
+-- 06: sample data, at least 5 rows per table. Run after 01-05b, so the triggers check every row and fill in the XP. Dates are relative to CURDATE() / NOW(), so subscriptions,
 -- streaks and this week's leagues still fit on the day of the demo.
 USE DuolingoDB;
 

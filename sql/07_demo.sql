@@ -2,11 +2,9 @@ USE DuolingoDB;
 
 -- =========================================================================
 -- DEMO BLOCK
--- Run after 01 -> 06, with 06_seed loaded the same day (streaks, leagues and
--- "today" are counted from the seed's dates). Run one numbered case at a time,
--- or the whole file: the blocked cases raise errors on purpose (DBeaver: Ignore All).
--- Every case that changes data rolls back or cleans up after itself, so the
--- file can be run again without reloading the seed.
+-- Run after 01 -> 06, with 06_seed loaded the same day (streaks, leagues and "today" are counted from the seed's dates). 
+-- Run one numbered case at a time, or the whole file: the blocked cases raise errors on purpose.
+-- Every case that changes data rolls back or cleans up after itself, so the file can be run again without reloading the seed.
 -- =========================================================================
 
 -- Demo variables (same values as the end of 06_seed.sql), so this file also runs in its own session

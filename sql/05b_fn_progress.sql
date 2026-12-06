@@ -1,7 +1,5 @@
--- Part 2.4b: fn_CourseProgress(learner, course) = % of the course's lessons
--- the learner has completed (0.00 - 100.00).
--- A cursor walks the lessons of the course in order (unit, then lesson order);
--- the LEFT JOIN tells whether this learner finished each one.
+-- Part 2.4b: fn_CourseProgress(learner, course) = % of the course's lessons the learner has completed (0.00 - 100.00).
+-- A cursor walks the lessons of the course in order (unit, then lesson order); the LEFT JOIN tells whether this learner finished each one.
 -- Errors (MYSQL_ERRNO 5042x, SQLSTATE 45000):
 --   50421 learner id is NULL            50422 course id is NULL
 --   50423 learner does not exist        50424 course does not exist

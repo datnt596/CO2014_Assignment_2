@@ -1,6 +1,5 @@
 -- 2.2.2: derived XP (SC9), EarnedXP -> CourseXP -> TotalXP, then WeeklyXP and rank.
--- Recalculated on INSERT/UPDATE/DELETE of LESSON_COMPLETION; a CourseXP or TotalXP
--- typed in by an INSERT/UPDATE is replaced by the real value.
+-- Recalculated on INSERT/UPDATE/DELETE of LESSON_COMPLETION; a CourseXP or TotalXP typed in by an INSERT/UPDATE is replaced by the real value.
 USE DuolingoDB;
 
 DROP TRIGGER IF EXISTS trg_LESSON_COMPLETION_AfterInsert;
@@ -79,8 +78,7 @@ BEGIN
 END$$
 
 -- A new enrolment starts with the XP the learner already has in that course
--- (0 in practice, because SC8 forbids completing lessons without enrolling),
--- whatever value the INSERT statement supplied.
+-- (0 in practice, because SC8 forbids completing lessons without enrolling), whatever value the INSERT statement supplied.
 CREATE TRIGGER trg_COURSE_ENROLLMENT_BeforeInsert
 BEFORE INSERT ON COURSE_ENROLLMENT
 FOR EACH ROW

@@ -1,6 +1,5 @@
 -- 2.1: insert / update / delete a user (USERS + its LEARNER and/or INSTRUCTOR row).
--- Inputs are checked here first so the app shows a clear message (errors 50101-50115);
--- the CHECKs and triggers in 01_schema still apply.
+-- Inputs are checked here first so the app shows a clear message (errors 50101-50115); the CHECKs and triggers in 01_schema still apply.
 USE DuolingoDB;
 DROP PROCEDURE IF EXISTS sp_InsertUser;
 DROP PROCEDURE IF EXISTS sp_UpdateUser;

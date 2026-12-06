@@ -1,6 +1,5 @@
 -- Part 2.3b: course leaderboard (query only, no data changes).
--- For one course, every enrolled learner gets: lessons completed, total XP,
--- average accuracy, counting only completions inside the date range.
+-- For one course, every enrolled learner gets: lessons completed, total XP, average accuracy, counting only completions inside the date range.
 -- Learners with less than p_MinXP are removed by HAVING.
 -- NULL p_FromDate / p_ToDate = no limit on that side. NULL p_MinXP = 0.
 -- Inputs are validated by the app (screen 3.3): this procedure only has SELECT.
@@ -25,8 +24,7 @@ BEGIN
     FROM COURSE_ENROLLMENT ce
     JOIN USERS u  ON u.UserID = ce.LearnerID
     LEFT JOIN LESSON ls ON ls.CourseID = ce.CourseID
-    -- the date range is in the ON clause, so learners with no completion in
-    -- the range still appear (with 0 XP) and HAVING decides whether they stay
+    -- the date range is in the ON clause, so learners with no completion in the range still appear (with 0 XP) and HAVING decides whether they stay
     LEFT JOIN LESSON_COMPLETION lc
            ON lc.LessonID  = ls.LessonID
           AND lc.LearnerID = ce.LearnerID
