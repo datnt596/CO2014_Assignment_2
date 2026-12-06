@@ -1,7 +1,7 @@
 /* =========================================================================
-   CO2014 Assignment 2 - Part 1.1: tables and constraints (MySQL)
+   Part 1.1: tables and constraints (MySQL)
    Duolingo-inspired learning platform (CC01, Group 04)
-   Source: Assignment 1 report v4, section 3 (18 tables) and 1.3 (SC1-SC15).
+   Source: Assignment 1 report, section 3 (18 tables) and 1.3 (SC1-SC15).
    MySQL 8.0.16 or later (CHECKs are enforced from 8.0.16), tested on 8.4.
    Run the files in name order: 01_schema (Duc), 02a (Duc, 2.2.1), 02b (Phuc, 2.2.2),
    03 (Dat, 2.1), 04a (Duy, 2.3a), 04b (Hung, 2.3b), 05a (Duy, 2.4a), 05b (Hung, 2.4b),

@@ -231,29 +231,44 @@ SELECT u.UserID, u.Username, u.JoinDate, l.UserID IS NOT NULL AS IsLearner,
  WHERE u.UserID = @demo_user;
 
 -- 16. Blocked INSERTs, one per rule
-CALL sp_InsertUser('demo.user', 'other@gmail.com', 'demo1234', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);           -- 50103 username taken
-CALL sp_InsertUser('bad name', 'other@gmail.com', 'demo1234', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);            -- 50102 username format
-CALL sp_InsertUser('demo.two', 'not-an-email', 'demo1234', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);               -- 50105 email format
-CALL sp_InsertUser('demo.two', 'DEMO.USER@gmail.com', 'demo1234', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);        -- 50106 email taken
-CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', '123', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);              -- 50107 password too short
-CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', 'demo1234', '  ', 'B', NULL, TRUE, FALSE, NULL, NULL);        -- 50108 blank name
-CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', 'demo1234', 'A', 'B', CURDATE() + INTERVAL 1 DAY, TRUE, FALSE, NULL, NULL); -- 50109 future join date
-CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', 'demo1234', 'A', 'B', NULL, FALSE, FALSE, NULL, NULL);        -- 50110 no role
-CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', 'demo1234', 'A', 'B', NULL, FALSE, TRUE, NULL, NULL);         -- 50111 instructor without school
+-- 50103 username taken
+CALL sp_InsertUser('demo.user', 'other@gmail.com', 'demo1234', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);
+-- 50102 username format
+CALL sp_InsertUser('bad name', 'other@gmail.com', 'demo1234', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);
+-- 50105 email format
+CALL sp_InsertUser('demo.two', 'not-an-email', 'demo1234', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);
+-- 50106 email taken
+CALL sp_InsertUser('demo.two', 'DEMO.USER@gmail.com', 'demo1234', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);
+-- 50107 password too short
+CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', '123', 'A', 'B', NULL, TRUE, FALSE, NULL, NULL);
+-- 50108 blank name
+CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', 'demo1234', '  ', 'B', NULL, TRUE, FALSE, NULL, NULL);
+-- 50109 future join date
+CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', 'demo1234', 'A', 'B', CURDATE() + INTERVAL 1 DAY, TRUE, FALSE, NULL, NULL);
+-- 50110 no role
+CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', 'demo1234', 'A', 'B', NULL, FALSE, FALSE, NULL, NULL);
+-- 50111 instructor without school
+CALL sp_InsertUser('demo.two', 'demo.two@gmail.com', 'demo1234', 'A', 'B', NULL, FALSE, TRUE, NULL, NULL);
 
 -- 17. Valid UPDATE: new username and email; NULL password keeps the old hash
 CALL sp_UpdateUser(@demo_user, 'demo.user2', 'demo.user2@gmail.com', NULL, 'Demo', 'Nguyen Thi', NULL);
 SELECT UserID, Username, Email, FirstName, LastName FROM USERS WHERE UserID = @demo_user;
 
 -- 18. Blocked UPDATEs
-CALL sp_UpdateUser(@demo_user, 'demo.user2', 'minh.nguyen@gmail.com', NULL, 'Demo', 'Nguyen', NULL); -- 50106 email of another user
-CALL sp_UpdateUser(99999, 'ghost', 'ghost@gmail.com', NULL, 'A', 'B', NULL);                          -- 50112 user does not exist
-CALL sp_UpdateUser(1, 'minh.nguyen', 'minh.nguyen@gmail.com', NULL, 'Minh', 'Nguyễn Văn', CURDATE()); -- 51032 (schema trigger) follows dated before the new join date
+-- 50106 email of another user
+CALL sp_UpdateUser(@demo_user, 'demo.user2', 'minh.nguyen@gmail.com', NULL, 'Demo', 'Nguyen', NULL);
+-- 50112 user does not exist
+CALL sp_UpdateUser(99999, 'ghost', 'ghost@gmail.com', NULL, 'A', 'B', NULL);
+-- 51032 (schema trigger) follows dated before the new join date
+CALL sp_UpdateUser(1, 'minh.nguyen', 'minh.nguyen@gmail.com', NULL, 'Minh', 'Nguyễn Văn', CURDATE());
 
 -- 19. Blocked DELETEs
-CALL sp_DeleteUser((SELECT MIN(InstructorID) FROM CLASSROOM));                         -- 50114 still manages a classroom
-CALL sp_DeleteUser((SELECT MIN(LearnerID) FROM SUBSCRIPTION WHERE Status = 'Active')); -- 50115 active subscription
-CALL sp_DeleteUser(99999);                                                              -- 50113 user does not exist
+-- 50114 still manages a classroom
+CALL sp_DeleteUser((SELECT MIN(InstructorID) FROM CLASSROOM));
+-- 50115 active subscription
+CALL sp_DeleteUser((SELECT MIN(LearnerID) FROM SUBSCRIPTION WHERE Status = 'Active'));
+-- 50113 user does not exist
+CALL sp_DeleteUser(99999);
 
 -- 20. Valid DELETE: removes the demo user, their roles and follow rows
 CALL sp_DeleteUser(@demo_user);
@@ -329,8 +344,10 @@ SELECT fn_CurrentStreak(2) AS StreakAfter;
 ROLLBACK;
 
 -- 34. Blocked inputs
-SELECT fn_CurrentStreak(NULL);   -- 50401 user id is required
-SELECT fn_CurrentStreak(99999);  -- 50402 user does not exist
+-- 50401 user id is required
+SELECT fn_CurrentStreak(NULL);
+-- 50402 user does not exist
+SELECT fn_CurrentStreak(99999);
 -- -------------------------------------------------------------------------
 
 
@@ -353,11 +370,16 @@ SELECT fn_CourseProgress(2, 1) AS ProgressAfter;
 ROLLBACK;
 
 -- 37. Blocked inputs
-SELECT fn_CourseProgress(NULL, 1);   -- 50421 learner id is NULL
-SELECT fn_CourseProgress(1, NULL);   -- 50422 course id is NULL
-SELECT fn_CourseProgress(14, 1);     -- 50423 user 14 is not a learner
-SELECT fn_CourseProgress(1, 999);    -- 50424 course does not exist
-SELECT fn_CourseProgress(12, 1);     -- 50425 nhi.bui is not enrolled in the course
+-- 50421 learner id is NULL
+SELECT fn_CourseProgress(NULL, 1);
+-- 50422 course id is NULL
+SELECT fn_CourseProgress(1, NULL);
+-- 50423 user 14 is not a learner
+SELECT fn_CourseProgress(14, 1);
+-- 50424 course does not exist
+SELECT fn_CourseProgress(1, 999);
+-- 50425 nhi.bui is not enrolled in the course
+SELECT fn_CourseProgress(12, 1);
 
 -- 38. Blocked: a course with no lessons yet has no progress (50426)
 START TRANSACTION;
@@ -365,6 +387,7 @@ INSERT INTO COURSE (Title, SourceLanguage, TargetLanguage, Category)
 VALUES ('Korean for Vietnamese Speakers', 'Vietnamese', 'Korean', 'Language');
 SET @empty_course = LAST_INSERT_ID();
 INSERT INTO COURSE_ENROLLMENT (LearnerID, CourseID, EnrolledDate) VALUES (12, @empty_course, CURDATE());
-SELECT fn_CourseProgress(12, @empty_course);   -- 50426
+-- 50426 course has no lessons
+SELECT fn_CourseProgress(12, @empty_course);
 ROLLBACK;
 -- -------------------------------------------------------------------------
